@@ -1,192 +1,523 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Comparador PDFs (simple)</title>
-<style>
-  body{font-family:Arial;margin:20px;max-width:1200px}
-  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
-  button{height:38px}
-  .panes{display:none;gap:12px;margin-top:12px}
-  .pane{flex:1;min-width:360px;border:1px solid #ddd;border-radius:8px;overflow:hidden}
-  .head{padding:8px 10px;background:#f3f3f3;border-bottom:1px solid #ddd;font-weight:700}
-  pre{margin:0;height:520px;overflow:auto;padding:10px;font:13px/1.45 Consolas,monospace;white-space:pre}
-  .same{color:#111}
-  .diff{color:#c1121f;font-weight:700}
-  .filters{display:none;margin-top:10px;gap:8px;flex-wrap:wrap}
-  .filters button{background:#eee;border:1px solid #ccc;border-radius:999px;padding:6px 12px}
-  .filters button.active{background:#111;color:#fff;border-color:#111}
-  #status{margin-top:10px;color:#444}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparador de PDFs</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 1200px;
+      margin: 30px auto;
+      padding: 20px;
+      background: #fafafa;
+    }
+
+    .container {
+      border: 1px solid #ddd;
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+
+    .file-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 260px;
+      flex: 1;
+    }
+
+    input[type="file"] {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    button {
+      padding: 11px 18px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      height: 42px;
+    }
+
+    button:hover { background-color: #0056b3; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .status {
+      margin-top: 12px;
+      color: #444;
+      font-size: 14px;
+      min-height: 18px;
+    }
+
+    .viewer-wrap {
+      display: none;
+      margin-top: 18px;
+      gap: 16px;
+    }
+
+    .panel {
+      flex: 1;
+      min-width: 360px;
+      border: 1px solid #e3e3e3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .panel-header {
+      padding: 10px 12px;
+      font-weight: 700;
+      border-bottom: 1px solid #eee;
+      background: #f7f7f7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-header small {
+      font-weight: 400;
+      color: #666;
+    }
+
+    .scrollbox {
+      height: 520px;
+      overflow: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .line {
+      display: flex;
+      gap: 10px;
+      padding: 2px 10px;
+      border-bottom: 1px solid #f3f3f3;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ln {
+      width: 54px;
+      text-align: right;
+      color: #999;
+      flex: 0 0 auto;
+      user-select: none;
+    }
+
+    .txt {
+      flex: 1 1 auto;
+      color: #111;
+    }
+
+    .diff .txt { color: #c1121f; font-weight: 600; } /* rojo */
+    .same .txt { color: #111; }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      margin-top: 10px;
+      color: #444;
+      font-size: 13px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #ddd;
+      background: #fff;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .dot.black { background: #111; }
+    .dot.red { background: #c1121f; }
+
+    /* ===== Filtros + descarga ===== */
+    .filters {
+      display: none; /* se muestra cuando ya hay resultados */
+      margin-top: 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-btn {
+      background: #f1f3f5;
+      color: #111;
+      border: 1px solid #dcdfe3;
+      height: 36px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+
+    .filter-btn:hover { background: #e9ecef; }
+
+    .filter-btn.active {
+      background: #111;
+      color: #fff;
+      border-color: #111;
+    }
+  </style>
 </head>
 
 <body>
-  <h2>Compara PDFs</h2>
+  <div class="container">
+    <h1>Comparador de PDFs</h1>
 
-  <div class="row">
-    <div>
-      <label>PDF Original:</label><br/>
-      <input type="file" id="pdf1" accept=".pdf">
+    <div class="row">
+      <div class="file-input-group">
+        <label>PDF Original:</label>
+        <input type="file" id="pdf1" accept=".pdf" />
+      </div>
+
+      <div class="file-input-group">
+        <label>PDF Evaluado:</label>
+        <input type="file" id="pdf2" accept=".pdf" />
+      </div>
+
+      <button id="btnCompare" onclick="comparePDFs()">Comparar</button>
     </div>
-    <div>
-      <label>PDF Evaluado:</label><br/>
-      <input type="file" id="pdf2" accept=".pdf">
+
+    <div class="status" id="status"></div>
+
+    <div class="legend">
+      <span class="chip"><span class="dot black"></span> Líneas iguales</span>
+      <span class="chip"><span class="dot red"></span> Líneas diferentes</span>
     </div>
-    <button id="btnCompare">Comparar</button>
+
+    <!-- Botones de filtro + descarga -->
+    <div class="filters" id="filters">
+      <button class="filter-btn active" id="btnAll" onclick="setFilter('all')">Ver todo</button>
+      <button class="filter-btn" id="btnDiff" onclick="setFilter('diff')">Solo diferencias</button>
+      <button class="filter-btn" id="btnSame" onclick="setFilter('same')">Solo iguales</button>
+
+      <button class="filter-btn" id="btnDownloadHtml" onclick="downloadSelectedFilterHtml()">
+        Descargar filtro (HTML)
+      </button>
+
+      <button class="filter-btn" id="btnDownloadCsv" onclick="downloadSelectedFilterCsv()">
+        Descargar (CSV)
+      </button>
+    </div>
+
+    <div class="viewer-wrap" id="viewerWrap">
+      <div class="panel">
+        <div class="panel-header">
+          <span>PDF Original</span>
+          <small id="metaLeft"></small>
+        </div>
+        <div class="scrollbox" id="leftBox"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span>PDF Evaluado</span>
+          <small id="metaRight"></small>
+        </div>
+        <div class="scrollbox" id="rightBox"></div>
+      </div>
+    </div>
   </div>
 
-  <div id="status"></div>
+  <script>
+    const statusEl = document.getElementById("status");
+    const viewerWrap = document.getElementById("viewerWrap");
+    const leftBox = document.getElementById("leftBox");
+    const rightBox = document.getElementById("rightBox");
+    const metaLeft = document.getElementById("metaLeft");
+    const metaRight = document.getElementById("metaRight");
+    const btnCompare = document.getElementById("btnCompare");
 
-  <div class="filters" id="filters">
-    <button id="fAll" class="active" data-filter="all">Todo</button>
-    <button id="fDiff" data-filter="diff">Diferencias</button>
-    <button id="fSame" data-filter="same">Iguales</button>
-    <button id="btnCsv">Descargar CSV</button>
-  </div>
+    const filtersEl = document.getElementById("filters");
+    const btnAll = document.getElementById("btnAll");
+    const btnDiff = document.getElementById("btnDiff");
+    const btnSame = document.getElementById("btnSame");
 
-  <div class="panes" id="panes">
-    <div class="pane">
-      <div class="head" id="h1">PDF Original</div>
-      <pre id="left"></pre>
-    </div>
-    <div class="pane">
-      <div class="head" id="h2">PDF Evaluado</div>
-      <pre id="right"></pre>
-    </div>
-  </div>
+    // Guardamos los resultados completos para poder filtrar/descargar sin volver a comparar
+    let allRows = [];
+    let currentFilter = "all"; // all | diff | same
 
-<script>
-  const $ = (id) => document.getElementById(id);
+    // ===== Scroll sincronizado =====
+    let isSyncingLeft = false;
+    let isSyncingRight = false;
 
-  const status = $("status");
-  const panes = $("panes");
-  const filters = $("filters");
-  const left = $("left");
-  const right = $("right");
-  const btnCompare = $("btnCompare");
-
-  let allRows = [];
-  let currentFilter = "all";
-  let syncingL = false, syncingR = false;
-
-  // Scroll sync (simple)
-  left.addEventListener("scroll", () => {
-    if (syncingL) return;
-    syncingR = true; right.scrollTop = left.scrollTop; syncingR = false;
-  });
-  right.addEventListener("scroll", () => {
-    if (syncingR) return;
-    syncingL = true; left.scrollTop = right.scrollTop; syncingL = false;
-  });
-
-  function filteredRows() {
-    if (currentFilter === "diff") return allRows.filter(r => r.isDifferent);
-    if (currentFilter === "same") return allRows.filter(r => !r.isDifferent);
-    return allRows;
-  }
-
-  // Render super simple usando HTML dentro de <pre>
-  function render() {
-    const rows = filteredRows();
-    const diffs = allRows.filter(r => r.isDifferent).length;
-    const same = allRows.length - diffs;
-
-    // Usamos spans dentro del <pre> para colorear.
-    left.innerHTML = rows.map(r =>
-      `<span class="${r.isDifferent ? "diff" : "same"}">${String(r.index).padStart(4," ")} | ${escapePre(r.left)}\n</span>`
-    ).join("");
-
-    right.innerHTML = rows.map(r =>
-      `<span class="${r.isDifferent ? "diff" : "same"}">${String(r.index).padStart(4," ")} | ${escapePre(r.right)}\n</span>`
-    ).join("");
-
-    status.textContent =
-      diffs === 0 ? "✅ PDFs idénticos." : `⚠️ Diferencias: ${diffs} | Iguales: ${same} | Total: ${allRows.length}`;
-    panes.style.display = "flex";
-    filters.style.display = "flex";
-    left.scrollTop = right.scrollTop = 0;
-  }
-
-  // Escape mínimo para no romper el HTML dentro del <pre>
-  function escapePre(s){
-    return String(s ?? "")
-      .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-  }
-
-  // Filtros
-  filters.addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-
-    if (b.id === "btnCsv") return downloadCsv();
-
-    const f = b.dataset.filter;
-    if (!f) return;
-
-    currentFilter = f;
-    $("fAll").classList.toggle("active", f==="all");
-    $("fDiff").classList.toggle("active", f==="diff");
-    $("fSame").classList.toggle("active", f==="same");
-    if (allRows.length) render();
-  });
-
-  // Descargar CSV (simple)
-  function downloadCsv(){
-    const rows = filteredRows();
-    if (!rows.length) return alert("No hay filas con este filtro.");
-
-    const esc = v => `"${String(v??"").replaceAll('"','""')}"`;
-    const csv =
-      "index,status,pdf1,pdf2\n" +
-      rows.map(r => [
-        r.index,
-        r.isDifferent ? "DIFF" : "SAME",
-        esc(r.left),
-        esc(r.right)
-      ].join(",")).join("\n");
-
-    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `comparacion_${currentFilter}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  // Compare (fetch al backend)
-  btnCompare.addEventListener("click", async () => {
-    const f1 = $("pdf1").files[0];
-    const f2 = $("pdf2").files[0];
-    if (!f1 || !f2) return alert("Selecciona ambos PDFs.");
-
-    btnCompare.disabled = true;
-    status.textContent = "Comparando...";
-
-    const fd = new FormData();
-    fd.append("pdf1", f1);
-    fd.append("pdf2", f2);
-
-    try{
-      const res = await fetch("/compare", {method:"POST", body:fd});
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Error desconocido");
-
-      allRows = data.rows || [];
-      currentFilter = "all";
-      $("fAll").classList.add("active");
-      $("fDiff").classList.remove("active");
-      $("fSame").classList.remove("active");
-
-      render();
-    }catch(err){
-      alert("Error: " + err.message);
-      status.textContent = "";
-    }finally{
-      btnCompare.disabled = false;
+    function syncScroll(from, to, flagSetter) {
+      flagSetter(true);
+      to.scrollTop = from.scrollTop;
+      to.scrollLeft = from.scrollLeft;
+      requestAnimationFrame(() => flagSetter(false));
     }
-  });
-</script>
+
+    leftBox.addEventListener("scroll", () => {
+      if (isSyncingLeft) return;
+      syncScroll(leftBox, rightBox, (v) => (isSyncingRight = v));
+    });
+
+    rightBox.addEventListener("scroll", () => {
+      if (isSyncingRight) return;
+      syncScroll(rightBox, leftBox, (v) => (isSyncingLeft = v));
+    });
+
+    // ===== Escape para que el texto no rompa el HTML =====
+    function escapeHtml(str) {
+      return (str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // ===== Render de filas en los 2 paneles =====
+    function renderRows(rows) {
+      leftBox.innerHTML = "";
+      rightBox.innerHTML = "";
+
+      const leftFrag = document.createDocumentFragment();
+      const rightFrag = document.createDocumentFragment();
+
+      rows.forEach((r) => {
+        const cls = r.isDifferent ? "diff" : "same";
+
+        const leftLine = document.createElement("div");
+        leftLine.className = `line ${cls}`;
+        leftLine.innerHTML = `<span class="ln">${r.index}</span><span class="txt">${escapeHtml(r.left)}</span>`;
+        leftFrag.appendChild(leftLine);
+
+        const rightLine = document.createElement("div");
+        rightLine.className = `line ${cls}`;
+        rightLine.innerHTML = `<span class="ln">${r.index}</span><span class="txt">${escapeHtml(r.right)}</span>`;
+        rightFrag.appendChild(rightLine);
+      });
+
+      leftBox.appendChild(leftFrag);
+      rightBox.appendChild(rightFrag);
+
+      // resetea scroll al inicio
+      leftBox.scrollTop = 0;
+      rightBox.scrollTop = 0;
+    }
+
+    // ===== Filtrado =====
+    function getFilteredRows() {
+      if (currentFilter === "diff") return allRows.filter(r => r.isDifferent);
+      if (currentFilter === "same") return allRows.filter(r => !r.isDifferent);
+      return allRows;
+    }
+
+    function applyFilterAndRender() {
+      const filtered = getFilteredRows();
+      renderRows(filtered);
+
+      const diffs = allRows.filter(r => r.isDifferent).length;
+      const same = allRows.length - diffs;
+
+      const filterLabel =
+        currentFilter === "diff" ? "Solo diferencias" :
+        currentFilter === "same" ? "Solo iguales" :
+        "Ver todo";
+
+      statusEl.textContent =
+        diffs === 0
+          ? `✅ Los PDFs son idénticos. (${filterLabel})`
+          : `⚠️ Diferencias: ${diffs} | Iguales: ${same} | Total: ${allRows.length} (${filterLabel})`;
+    }
+
+    function setFilter(mode) {
+      currentFilter = mode;
+
+      btnAll.classList.toggle("active", mode === "all");
+      btnDiff.classList.toggle("active", mode === "diff");
+      btnSame.classList.toggle("active", mode === "same");
+
+      if (allRows.length > 0) applyFilterAndRender();
+    }
+
+    // ===== Descarga: util =====
+    function downloadBlob(filename, mimeType, content) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // ===== Descarga: HTML (mejor para ver comparación) =====
+    function downloadSelectedFilterHtml() {
+      const rows = getFilteredRows();
+      if (!rows.length) {
+        alert("No hay filas para descargar con el filtro actual.");
+        return;
+      }
+
+      const filterLabel =
+        currentFilter === "diff" ? "Solo diferencias" :
+        currentFilter === "same" ? "Solo iguales" :
+        "Ver todo";
+
+      // Construimos un reporte HTML con dos columnas
+      const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reporte Comparación PDFs - ${filterLabel}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #fafafa; }
+    .title { margin-bottom: 6px; }
+    .meta { color: #555; margin-bottom: 16px; }
+    .wrap { display: flex; gap: 14px; }
+    .panel { flex: 1; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; background: #fff; }
+    .head { padding: 10px 12px; font-weight: 700; border-bottom: 1px solid #eee; background: #f7f7f7; }
+    .list { font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.45; }
+    .line { display: flex; gap: 10px; padding: 3px 10px; border-bottom: 1px solid #f3f3f3; white-space: pre-wrap; word-break: break-word; }
+    .ln { width: 54px; text-align: right; color: #999; flex: 0 0 auto; }
+    .txt { flex: 1 1 auto; color: #111; }
+    .diff .txt { color: #c1121f; font-weight: 600; }
+    .same .txt { color: #111; }
+    .note { margin-top: 14px; color: #666; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h2 class="title">Reporte de comparación de PDFs</h2>
+  <div class="meta">
+    Filtro: <b>${filterLabel}</b> · Filas exportadas: <b>${rows.length}</b>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div class="head">PDF Original</div>
+      <div class="list">
+        ${rows.map(r => `
+          <div class="line ${r.isDifferent ? "diff" : "same"}">
+            <span class="ln">${r.index}</span>
+            <span class="txt">${escapeHtml(r.left)}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="head">PDF Evaluado</div>
+      <div class="list">
+        ${rows.map(r => `
+          <div class="line ${r.isDifferent ? "diff" : "same"}">
+            <span class="ln">${r.index}</span>
+            <span class="txt">${escapeHtml(r.right)}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    Nota: Extracto seleccionado al momento de descargar.
+  </div>
+</body>
+</html>`;
+
+      const safeFilter = currentFilter || "all";
+      downloadBlob(`comparacion_${safeFilter}.html`, "text/html;charset=utf-8", html);
+    }
+
+    // ===== Descarga: CSV (Excel) =====
+    function downloadSelectedFilterCsv() {
+      const rows = getFilteredRows();
+      if (!rows.length) {
+        alert("No hay filas para descargar con el filtro actual.");
+        return;
+      }
+
+      const escapeCsv = (value) => {
+        const s = String(value ?? "");
+        return `"${s.replaceAll('"', '""')}"`;
+      };
+
+      const header = ["index", "status", "pdf1", "pdf2"].join(",");
+      const body = rows.map(r => {
+        const status = r.isDifferent ? "DIFF" : "SAME";
+        return [r.index, status, escapeCsv(r.left), escapeCsv(r.right)].join(",");
+      }).join("\n");
+
+      const csv = `${header}\n${body}`;
+      const safeFilter = currentFilter || "all";
+      downloadBlob(`comparacion_${safeFilter}.csv`, "text/csv;charset=utf-8", csv);
+    }
+
+    // ===== Compare: llama al backend =====
+    async function comparePDFs() {
+      const pdf1 = document.getElementById("pdf1").files[0];
+      const pdf2 = document.getElementById("pdf2").files[0];
+
+      if (!pdf1 || !pdf2) {
+        alert("Por favor selecciona ambos PDFs");
+        return;
+      }
+
+      btnCompare.disabled = true;
+      statusEl.textContent = "Comparando…";
+      viewerWrap.style.display = "none";
+      filtersEl.style.display = "none";
+
+      const formData = new FormData();
+      formData.append("pdf1", pdf1);
+      formData.append("pdf2", pdf2);
+
+      try {
+        const response = await fetch("/compare", { method: "POST", body: formData });
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error || "Error desconocido");
+
+        metaLeft.textContent = `${data.meta.linesPdf1} líneas`;
+        metaRight.textContent = `${data.meta.linesPdf2} líneas`;
+
+        allRows = data.rows || [];
+
+        viewerWrap.style.display = "flex";
+        filtersEl.style.display = "flex";
+
+        // render inicial con el filtro actual (por defecto all)
+        applyFilterAndRender();
+      } catch (err) {
+        statusEl.textContent = "";
+        alert("Error al comparar PDFs: " + err.message);
+      } finally {
+        btnCompare.disabled = false;
+      }
+    }
+  </script>
 </body>
 </html>
